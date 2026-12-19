@@ -16,6 +16,7 @@ python prep.py <csv folder> clean.parquet          # removes leaking columns, ba
 python bias.py clean.parquet 5 bias.csv            # Table 2: date-only and month-matched controls, 5 seeds
 python runner.py clean.parquet grid/               # Table 4: time-aware benchmark, 5 seeds (about 1.5 h on 4 CPU cores)
 python figs.py grid/ figs/                         # Figures and the summary table
+python figs_extra.py clean.parquet bias.csv figs/table_stream.csv figs/   # year distribution, protocol comparison
 ```
 
 Optional:
