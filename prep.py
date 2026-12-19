@@ -1,6 +1,6 @@
 """Leakage-free preparation of the KronoDroid real-device data.
 
-Usage: python3 prep.py <dir with real_legitimate_v1.csv and real_malware_v1.csv> <out.parquet>
+Usage: python3 prep.py <csv dir> <out.parquet> [prefix: real (default) | emu]
 """
 import sys
 import numpy as np
@@ -16,13 +16,18 @@ LEAK = {
     "sha256": "identifier",
     "NrContactedIps": "constant (always 0)",
 }
+# emulator subset only: FilesInsideAPK is 0 for every malware sample and never for benign ones
+# (a collection artifact that separates the classes perfectly)
+LEAK_EMU = {"FilesInsideAPK": "collection artifact in the emulator files: 0 for all malware"}
 DATE_COLS = ["EarliestModDate", "HighestModDate"]  # kept for splitting only
 
 
-def load(src):
-    b = pd.read_csv(f"{src}/real_legitimate_v1.csv", low_memory=False)
-    m = pd.read_csv(f"{src}/real_malware_v1.csv", low_memory=False)
-    return pd.concat([b, m], ignore_index=True)
+def load(src, prefix="real"):
+    b = pd.read_csv(f"{src}/{prefix}_legitimate_v1.csv", low_memory=False)
+    m = pd.read_csv(f"{src}/{prefix}_malware_v1.csv", low_memory=False)
+    d = pd.concat([b, m], ignore_index=True)
+    # the emulator files name the two timestamps differently
+    return d.rename(columns={"FirstModDate": "EarliestModDate", "LastModDate": "HighestModDate"})
 
 
 def feature_groups(cols):
@@ -41,8 +46,8 @@ def feature_groups(cols):
     return {"static": static, "dynamic": dynamic, "summary": summary, "metadata": metadata}
 
 
-def main(src, out):
-    d = load(src)
+def main(src, out, prefix="real"):
+    d = load(src, prefix)
     n0 = len(d)
     t = pd.to_datetime(d["HighestModDate"], errors="coerce", format="%m/%d/%Y")
     valid = t.dt.year.between(2008, 2020)
@@ -59,6 +64,8 @@ def main(src, out):
     d = d[~conflict].drop_duplicates("_k").drop(columns="_k")
     # malware family is kept ONLY as a training signal (contrastive loss), never as model input
     d["family"] = np.where(d["Malware"] == 1, d["MalFamily"].fillna("unknown").astype(str), "benign")
+    if prefix == "emu":
+        feats = [c for c in feats if c not in LEAK_EMU]
     out_cols = ["Malware", "date", "family"] + feats
     d[out_cols].sort_values("date").reset_index(drop=True).to_parquet(out)
     print(f"rows: raw={n0} valid_date={n_date} final={len(d)} "
@@ -67,4 +74,4 @@ def main(src, out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], *(sys.argv[3:4]))

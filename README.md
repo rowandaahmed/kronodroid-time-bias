@@ -24,6 +24,15 @@ Optional:
 - `contrast.py`: segment-structured contrastive encoder with active learning (negative result in the paper).
 - `bert_stream.py`: hybrid-token BERT under the same protocol (needs a GPU; `--tiny` runs a CPU smoke test).
 
+## Emulator subset
+
+```bash
+python prep.py <emulator csv folder> emu.parquet emu   # also drops FilesInsideAPK (0 for every malware sample there)
+python bias.py emu.parquet 5 emu_bias.csv
+python runner.py emu.parquet emu_grid/ replication
+python stats.py emu_grid/                              # paired Wilcoxon tests over quarters
+```
+
 ## Columns removed from the model input
 
 `Detection_Ratio`, `Scanners`, `TimesSubmitted` (VirusTotal), `MalFamily` (label information), `Package`, `sha256` (identifiers),
